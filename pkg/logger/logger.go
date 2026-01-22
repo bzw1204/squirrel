@@ -1,6 +1,11 @@
 package logger
 
-import "context"
+import (
+	"context"
+	"log/slog"
+
+	"github.com/rs/zerolog"
+)
 
 type Field func(*Event)
 
@@ -27,3 +32,13 @@ func Info(msg string, fields ...Field)  { global.Info(msg, fields...) }
 func Warn(msg string, fields ...Field)  { global.Warn(msg, fields...) }
 func Error(msg string, fields ...Field) { global.Error(msg, fields...) }
 func Fatal(msg string, fields ...Field) { global.Fatal(msg, fields...) }
+
+// GetZerolog 获取底层的 zerolog.Logger（用于与第三方库集成，如 Echo）
+func GetZerolog() zerolog.Logger {
+	return global.(*zeroLogger).getZerolog()
+}
+
+// NewSlogHandler 创建 slog.Handler，将 slog 输出转换为 logger 的格式
+func NewSlogHandler() slog.Handler {
+	return &slogHandler{logger: GetZerolog()}
+}

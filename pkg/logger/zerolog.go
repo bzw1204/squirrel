@@ -68,6 +68,11 @@ func (l *zeroLogger) Fatal(msg string, fields ...Field) {
 	l.logEvent(l.log.Fatal(), msg, fields...)
 }
 
+// getZerolog 获取底层的 zerolog.Logger（内部方法）
+func (l *zeroLogger) getZerolog() zerolog.Logger {
+	return l.log
+}
+
 /* ---------- 内部工具 ---------- */
 
 func (l *zeroLogger) logEvent(e *zerolog.Event, msg string, fields ...Field) {

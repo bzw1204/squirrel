@@ -6,10 +6,6 @@ import (
 	"github.com/rs/zerolog"
 )
 
-/* ---------- context key ---------- */
-
-type ctxKey struct{}
-
 /* ---------- 注入字段 ---------- */
 
 func WithRequestID(ctx context.Context, reqID string) context.Context {
