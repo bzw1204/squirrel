@@ -3,7 +3,6 @@ package httpx
 import (
 	"errors"
 	"fmt"
-	"net"
 	"time"
 )
 
@@ -16,14 +15,6 @@ func (this *Server) validate() error {
 	// 校验端口范围（1-65535），只有当 Port > 0 时才校验
 	if this.config.Port > 0 && (this.config.Port < 1 || this.config.Port > 65535) {
 		return fmt.Errorf("invalid port: %d, must be between 1 and 65535", this.config.Port)
-	}
-
-	// 如果设置了 Address，尝试解析验证格式
-	if this.config.Address != "" {
-		_, _, err := net.SplitHostPort(this.config.Address)
-		if err != nil {
-			return fmt.Errorf("invalid address format: %s, error: %w", this.config.Address, err)
-		}
 	}
 
 	// 校验超时时间必须大于 0

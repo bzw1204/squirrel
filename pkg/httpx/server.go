@@ -18,6 +18,8 @@ type options struct {
 	// Port 监听端口，默认 8080
 	Port    int
 	Address string
+	// WebRoot 静态文件根目录路径
+	WebRoot string
 	// EnableRequestID 是否启用请求 ID 中间件，nil 表示使用默认值 true
 	// 使用 *bool 而不是 bool 的原因：bool 的零值是 false，无法区分"未设置"和"显式禁用"
 	// 如果默认值应该是 true（启用），必须使用 *bool 来区分 nil（未设置）和 false（显式禁用）
@@ -90,6 +92,8 @@ func DefaultRequestLoggerConfig() *middleware.RequestLoggerConfig {
 func DefaultConfig() *options {
 	return &options{
 		Port:                8080,
+		Address:             "0.0.0.0",
+		WebRoot:             "dist",
 		EnableRequestID:     true,
 		EnableRequestLogger: true,
 		EnableRecover:       true,
@@ -144,22 +148,8 @@ func (this *Server) Start() error {
 		return fmt.Errorf("failed to listen on address %s: %w", this.config.Address, err)
 	}
 
-	// 获取本机 IP 地址
-	localIP := getLocalIP()
-	port := this.config.Port
-	if port == 0 {
-		// 从 Address 中提取端口
-		_, portStr, err := net.SplitHostPort(this.config.Address)
-		if err == nil {
-			fmt.Sscanf(portStr, "%d", &port)
-		}
-	}
-
 	// 打印启动信息
-	logger.Info("Server started",
-		logger.Str("local", fmt.Sprintf("http://127.0.0.1:%d", port)),
-		logger.Str("network", fmt.Sprintf("http://%s:%d", localIP, port)),
-	)
+	this.printStartupInfo()
 
 	// 启动服务器
 	if err := this.http.Serve(listener); err != nil && err != http.ErrServerClosed {
@@ -173,28 +163,14 @@ func (this *Server) StartAsync() error {
 	if err := this.validate(); err != nil {
 		return err
 	}
+	address := fmt.Sprintf("%s:%d", this.config.Address, this.config.Port)
 	// 监听端口
-	listener, err := net.Listen("tcp", this.config.Address)
+	listener, err := net.Listen("tcp", address)
 	if err != nil {
-		return fmt.Errorf("failed to listen on address %s: %w", this.config.Address, err)
+		return fmt.Errorf("failed to listen on address %s: %w", address, err)
 	}
-
-	// 获取本机 IP 地址
-	localIP := getLocalIP()
-	port := this.config.Port
-	if port == 0 {
-		// 从 Address 中提取端口
-		_, portStr, err := net.SplitHostPort(this.config.Address)
-		if err == nil {
-			fmt.Sscanf(portStr, "%d", &port)
-		}
-	}
-
 	// 打印启动信息
-	logger.Info("Server started",
-		logger.Str("local", fmt.Sprintf("http://127.0.0.1:%d", port)),
-		logger.Str("network", fmt.Sprintf("http://%s:%d", localIP, port)),
-	)
+	this.printStartupInfo()
 
 	// 在 goroutine 中启动服务器
 	go func() {
@@ -228,4 +204,22 @@ func (this *Server) Close() error {
 // Echo 获取底层的 Echo 实例（用于高级用法）
 func (this *Server) Echo() *echo.Echo {
 	return this.echo
+}
+
+// 打印启动信息
+func (this *Server) printStartupInfo() {
+	port := this.config.Port
+	address := this.config.Address
+	localIP := getLocalIP()
+	// 回环地址
+	local := fmt.Sprintf("http://127.0.0.1:%d", port)
+	// 网络地址
+	network := fmt.Sprintf("http://%s:%d", address, port)
+	// 本机 IP 地址
+	ip := fmt.Sprintf("http://%s:%d", localIP, port)
+	// 打印启动信息，换行
+	this.logger.Info("Server started")
+	this.logger.Infof("Local URL: %s", local)
+	this.logger.Infof("Network URL: %s", network)
+	this.logger.Infof("IP URL: %s", ip)
 }

@@ -20,13 +20,16 @@ func main() {
 
 	// 创建 HTTP 服务器（使用构建者模式）
 	server := httpx.NewServer().
-		WithPort(8080).
-		WithAddress(":8080").
+		WithPort(2622).
 		WithEnableRequestID(true).
 		WithEnableLogger(true).
+		// WithWebRoot("dist").
 		WithRegisterRoutes(func(e *echo.Echo) {
 			e.GET("/", func(c *echo.Context) error {
-				return c.String(http.StatusOK, "Hello, World!")
+				return c.File("dist/index.html")
+			})
+			e.GET("/hello", func(c *echo.Context) error {
+				return c.JSON(http.StatusOK, map[string]string{"message": "Hello, World!"})
 			})
 		})
 

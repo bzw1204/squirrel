@@ -27,9 +27,24 @@ func newZeroLogger(cfg Config) Logger {
 
 	var out io.Writer = mw
 	if cfg.Format == "console" {
+		separator := cfg.FieldSeparator
+		if separator == "" {
+			separator = "=" // 默认使用 = 号
+		}
+
+		// 自定义字段名称格式化，添加分隔符
+		// FormatFieldName 接收字段名，返回格式化后的字段名（包含分隔符）
+		formatFieldName := func(i any) string {
+			if key, ok := i.(string); ok {
+				return key + separator
+			}
+			return ""
+		}
+
 		out = zerolog.ConsoleWriter{
-			Out:        mw,
-			TimeFormat: time.RFC3339,
+			Out:             mw,
+			TimeFormat:      time.RFC3339,
+			FormatFieldName: formatFieldName,
 		}
 	}
 
@@ -39,10 +54,8 @@ func newZeroLogger(cfg Config) Logger {
 		Level(level).
 		With().
 		Timestamp().
-		Str("service", cfg.Service).
-		Str("env", cfg.Env).
 		Logger()
-
+	l.Info().Str("当前项目", cfg.Service).Str("启动环境", cfg.Env).Msg("Logger initialized")
 	return &zeroLogger{log: l}
 }
 
@@ -66,6 +79,22 @@ func (l *zeroLogger) Error(msg string, fields ...Field) {
 
 func (l *zeroLogger) Fatal(msg string, fields ...Field) {
 	l.logEvent(l.log.Fatal(), msg, fields...)
+}
+
+func (l *zeroLogger) Infof(msg string, args ...any) {
+	l.log.Info().Msgf(msg, args...)
+}
+
+func (l *zeroLogger) Warnf(msg string, args ...any) {
+	l.log.Warn().Msgf(msg, args...)
+}
+
+func (l *zeroLogger) Errorf(msg string, args ...any) {
+	l.log.Error().Msgf(msg, args...)
+}
+
+func (l *zeroLogger) Fatalf(msg string, args ...any) {
+	l.log.Fatal().Msgf(msg, args...)
 }
 
 // getZerolog 获取底层的 zerolog.Logger（内部方法）

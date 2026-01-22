@@ -13,9 +13,13 @@ type Field func(*Event)
 type Logger interface {
 	Debug(msg string, fields ...Field)
 	Info(msg string, fields ...Field)
+	Infof(msg string, args ...any)
 	Warn(msg string, fields ...Field)
+	Warnf(msg string, args ...any)
 	Error(msg string, fields ...Field)
+	Errorf(msg string, args ...any)
 	Fatal(msg string, fields ...Field)
+	Fatalf(msg string, args ...any)
 }
 
 var global Logger
@@ -30,9 +34,13 @@ func Ctx(ctx context.Context) Logger {
 
 func Debug(msg string, fields ...Field) { global.Debug(msg, fields...) }
 func Info(msg string, fields ...Field)  { global.Info(msg, fields...) }
+func Infof(msg string, args ...any)     { global.Infof(msg, args...) }
 func Warn(msg string, fields ...Field)  { global.Warn(msg, fields...) }
+func Warnf(msg string, args ...any)     { global.Warnf(msg, args...) }
 func Error(msg string, fields ...Field) { global.Error(msg, fields...) }
+func Errorf(msg string, args ...any)    { global.Errorf(msg, args...) }
 func Fatal(msg string, fields ...Field) { global.Fatal(msg, fields...) }
+func Fatalf(msg string, args ...any)    { global.Fatalf(msg, args...) }
 
 // GetLogger 获取全局的 logger.Logger 实例
 // 如果 logger 未初始化，返回一个默认的 logger 实例（输出到 stdout，info 级别）
