@@ -3,6 +3,7 @@ package logger
 import (
 	"context"
 	"log/slog"
+	"os"
 
 	"github.com/rs/zerolog"
 )
@@ -33,8 +34,34 @@ func Warn(msg string, fields ...Field)  { global.Warn(msg, fields...) }
 func Error(msg string, fields ...Field) { global.Error(msg, fields...) }
 func Fatal(msg string, fields ...Field) { global.Fatal(msg, fields...) }
 
+// GetLogger 获取全局的 logger.Logger 实例
+// 如果 logger 未初始化，返回一个默认的 logger 实例（输出到 stdout，info 级别）
+func GetLogger() Logger {
+	if global == nil {
+		// 如果 logger 未初始化，创建一个默认的 logger 实例
+		// 这样可以避免 panic，但建议在使用前调用 Init() 进行初始化
+		zerologLogger := zerolog.New(os.Stdout).
+			Level(zerolog.InfoLevel).
+			With().
+			Timestamp().
+			Logger()
+		return &zeroLogger{log: zerologLogger}
+	}
+	return global
+}
+
 // GetZerolog 获取底层的 zerolog.Logger（用于与第三方库集成，如 Echo）
+// 如果 logger 未初始化，返回一个默认的 zerolog.Logger（输出到 stdout，info 级别）
 func GetZerolog() zerolog.Logger {
+	if global == nil {
+		// 如果 logger 未初始化，返回一个默认的 zerolog logger
+		// 这样可以避免 panic，但建议在使用前调用 Init() 进行初始化
+		return zerolog.New(os.Stdout).
+			Level(zerolog.InfoLevel).
+			With().
+			Timestamp().
+			Logger()
+	}
 	return global.(*zeroLogger).getZerolog()
 }
 

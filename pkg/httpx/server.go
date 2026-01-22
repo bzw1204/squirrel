@@ -105,6 +105,7 @@ type Server struct {
 	echo   *echo.Echo
 	config *options
 	http   *http.Server
+	logger logger.Logger
 }
 
 // NewServer 创建新的服务器构建者
@@ -122,6 +123,7 @@ func NewServer() *Server {
 			IdleTimeout:  DefaultConfig().IdleTimeout,
 			Handler:      echo,
 		},
+		logger: logger.GetLogger(),
 	}
 }
 
@@ -133,6 +135,9 @@ func (b *Server) WithOptions(opts ...Option) *Server {
 }
 
 func (this *Server) Start() error {
+	if err := this.validate(); err != nil {
+		return err
+	}
 	// 监听端口
 	listener, err := net.Listen("tcp", this.config.Address)
 	if err != nil {
@@ -165,6 +170,9 @@ func (this *Server) Start() error {
 }
 
 func (this *Server) StartAsync() error {
+	if err := this.validate(); err != nil {
+		return err
+	}
 	// 监听端口
 	listener, err := net.Listen("tcp", this.config.Address)
 	if err != nil {
