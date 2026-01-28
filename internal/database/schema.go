@@ -1,6 +1,8 @@
 package database
 
-import "time"
+import (
+	"time"
+)
 
 type User struct {
 	ID        int       `gorm:"primaryKey"`
@@ -34,6 +36,24 @@ type App struct {
 	UpdatedAt time.Time `gorm:"autoUpdateTime"`
 }
 
+func (this *App) TableName() string {
+	return "apps"
+}
+
+// 平台规则
+type Platform struct {
+	ID        int       `gorm:"primaryKey"`
+	Name      string    `gorm:"not null;unique"`
+	Rule      string    `gorm:"not null;default:''"`
+	CreatedAt time.Time `gorm:"autoCreateTime"`
+	UpdatedAt time.Time `gorm:"autoUpdateTime"`
+}
+
+func (this *Platform) TableName() string {
+	return "platforms"
+}
+
+// 解析器规则
 type Parse struct {
 	Name     string `gorm:"size:100;not null" json:"name"`
 	URL      string `gorm:"size:500;not null" json:"url"`

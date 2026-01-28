@@ -1,0 +1,7 @@
+package shark
+
+import "github.com/bzw1204/squirrel/pkg/spider"
+
+func (this *AppSharkSpider) HomeVideoContent() (*spider.Result, error) {
+	return nil, nil
+}
