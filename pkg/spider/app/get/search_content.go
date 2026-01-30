@@ -41,3 +41,25 @@ func (this *AppGetSpider) SearchContent(keyword string, quick bool) (*spider.Res
 
 	return result, nil
 }
+
+// SearchContentWithPage 带分页的搜索，复用搜索逻辑并传入 page
+func (this *AppGetSpider) SearchContentWithPage(keyword string, quick bool, page int) (*spider.Result, error) {
+	formData := map[string]string{
+		"type_id":  "0",
+		"keywords": keyword,
+		"page":     strconv.Itoa(page),
+	}
+	respJSON, err := apiRequest[map[string]any](this, "/getappapi.index/searchList", formData)
+	if err != nil {
+		return &spider.Result{Code: -1, Message: err.Error()}, err
+	}
+	var vodList []spider.Vod
+	searchList, ok := respJSON["search_list"].([]any)
+	if ok {
+		vodList, err = this.parseVodList(searchList)
+		if err != nil {
+			return &spider.Result{Code: -1, Message: fmt.Sprintf("failed to parse vod list: %v", err)}, err
+		}
+	}
+	return &spider.Result{Code: 1, List: vodList}, nil
+}

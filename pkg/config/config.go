@@ -15,7 +15,8 @@ type LoggerConfig struct {
 	Compress   bool   `json:"compress" yaml:"compress"`
 }
 type ServerConfig struct {
-	Port int `json:"port" yaml:"port"`
+	Port     int    `json:"port" yaml:"port"`
+	Password string `json:"password" yaml:"password"` // API 访问密码，用于 validatePwd 验证
 }
 type DatabaseConfig struct {
 	Host     string `json:"host" yaml:"host"`

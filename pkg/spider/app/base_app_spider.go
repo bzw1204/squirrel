@@ -153,3 +153,33 @@ func (this *BaseAppSpider) Init(ext spider.SpiderExt) error {
 
 	return nil
 }
+
+// 以下为 Spider 接口的默认桩实现，子类可按需覆盖
+
+// Action 默认无自定义操作
+func (this *BaseAppSpider) Action(action string) string {
+	return ""
+}
+
+// LocalProxy 默认不代理
+func (this *BaseAppSpider) LocalProxy(params map[string]any) ([]*spider.Result, error) {
+	return nil, nil
+}
+
+// LiveContent 默认不支持直播
+func (this *BaseAppSpider) LiveContent(url string) (*spider.Result, error) {
+	return nil, nil
+}
+
+// ManualVideoCheck 默认不需要手动检查
+func (this *BaseAppSpider) ManualVideoCheck() (bool, error) {
+	return false, nil
+}
+
+// IsVideoFormat 默认不判断，返回 false
+func (this *BaseAppSpider) IsVideoFormat(url string) (bool, error) {
+	return false, nil
+}
+
+// Destroy 默认无资源需要释放
+func (this *BaseAppSpider) Destroy() {}
