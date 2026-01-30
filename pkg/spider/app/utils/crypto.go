@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/md5"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 )
@@ -155,4 +157,23 @@ func Base64Decode(encoded string) (string, error) {
 		return "", fmt.Errorf("Base64 解码失败: %w", err)
 	}
 	return string(decoded), nil
+}
+
+// MD5Hash 计算字符串的 MD5 哈希值（小写，32位）
+// str: 要计算哈希的字符串
+// 返回 MD5 哈希值（32位小写十六进制字符串）和错误
+func MD5Hash(str string) (string, error) {
+	// 计算 MD5 哈希
+	hash := md5.Sum([]byte(str))
+
+	// 转换为十六进制字符串
+	hashStr := hex.EncodeToString(hash[:])
+
+	// 确保是 32 位（MD5 应该是 32 位，但为了安全起见）
+	if len(hashStr) < 32 {
+		// 如果不足 32 位，前面补 0
+		hashStr = fmt.Sprintf("%032s", hashStr)
+	}
+
+	return hashStr, nil
 }

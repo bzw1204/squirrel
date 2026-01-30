@@ -26,6 +26,11 @@ type BaseAppSpider struct {
 	ext AppSpiderExt
 }
 
+// GetExt 获取扩展配置
+func (this *BaseAppSpider) GetExt() AppSpiderExt {
+	return this.ext
+}
+
 // isUrlValid 验证 URL 是否有效
 func isUrlValid(urlStr string) bool {
 	if urlStr == "" {
@@ -46,6 +51,9 @@ func isUrlValid(urlStr string) bool {
 }
 
 // parseSiteUrl 从 site 字段获取并解析 URL
+// 支持两种格式：
+// 1. JSON 格式：{"url": "..."}
+// 2. 纯文本格式：直接是 URL 字符串（可能是多行）
 func parseSiteUrl(site string) (string, error) {
 	if site == "" {
 		return "", fmt.Errorf("site is empty")
@@ -63,25 +71,33 @@ func parseSiteUrl(site string) (string, error) {
 		return "", fmt.Errorf("failed to read response body: %w", err)
 	}
 
-	// 解析 JSON 响应
+	// 首先尝试解析为 JSON 格式
 	var result map[string]any
 	err = json.Unmarshal(body, &result)
-	if err != nil {
-		return "", fmt.Errorf("failed to parse JSON: %w", err)
+	if err == nil {
+		// JSON 解析成功，提取 url 字段
+		urlValue, ok := result["url"]
+		if !ok {
+			return "", fmt.Errorf("url field not found in JSON response")
+		}
+
+		urlStr, ok := urlValue.(string)
+		if !ok {
+			return "", fmt.Errorf("url field is not a string")
+		}
+
+		return urlStr, nil
 	}
 
-	// 提取 url 字段
-	urlValue, ok := result["url"]
-	if !ok {
-		return "", fmt.Errorf("url field not found in response")
+	// JSON 解析失败，尝试作为纯文本处理
+	// 去除首尾空白字符
+	textContent := strings.TrimSpace(string(body))
+	if textContent == "" {
+		return "", fmt.Errorf("site returned empty content")
 	}
 
-	urlStr, ok := urlValue.(string)
-	if !ok {
-		return "", fmt.Errorf("url field is not a string")
-	}
-
-	return urlStr, nil
+	// 返回纯文本内容（可能是多行 URL）
+	return textContent, nil
 }
 
 func (this *BaseAppSpider) Init(ext spider.SpiderExt) error {
