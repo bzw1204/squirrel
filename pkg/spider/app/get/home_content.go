@@ -9,7 +9,7 @@ import (
 
 func (this *AppGetSpider) HomeContent(filter bool) (*spider.Result, error) {
 	// 发送 API 请求，直接返回解析后的 data 实体
-	respJSON, err := apiRequest[map[string]any](this, "/getappapi.index/initV119", nil)
+	respJSON, err := apiRequest[map[string]any](this, "/initV119", nil)
 	if err != nil {
 		return &spider.Result{Code: -1, Message: err.Error()}, err
 	}

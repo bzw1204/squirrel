@@ -21,6 +21,8 @@ type AppSpiderExt struct {
 	Version  string `json:"version,omitempty"`
 	Ua       string `json:"ua,omitempty"`
 	Token    string `json:"token,omitempty"`
+	// GetType 与 Python 一致：为 "2" 时使用 qijiappapi + vodDetail2，否则 getappapi + vodDetail
+	GetType string `json:"get_type,omitempty"`
 }
 type BaseAppSpider struct {
 	ext AppSpiderExt

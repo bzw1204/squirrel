@@ -2,6 +2,7 @@ package get
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
 
 	"github.com/bzw1204/squirrel/pkg/spider"
@@ -9,16 +10,16 @@ import (
 
 func (this *AppGetSpider) SearchContent(keyword string, quick bool) (*spider.Result, error) {
 	// 按 Python 源码，搜索使用表单字段传参
-	formData := map[string]string{
-		"type_id":  "0",
-		"keywords": keyword,
-		"page":     strconv.Itoa(1),
+	body := url.Values{
+		"type_id":  {"0"},
+		"keywords": {keyword},
+		"page":     {strconv.Itoa(1)},
 	}
 
 	// TODO: 如果后续支持验证码搜索，这里可以根据 quick / 其它参数补充 code/vkey 等字段
 
 	// 发送 API 请求，直接返回解析后的 data 实体
-	respJSON, err := apiRequest[map[string]any](this, "/getappapi.index/searchList", formData)
+	respJSON, err := apiRequest[map[string]any](this, "/searchList", body)
 	if err != nil {
 		return &spider.Result{Code: -1, Message: err.Error()}, err
 	}
@@ -44,12 +45,12 @@ func (this *AppGetSpider) SearchContent(keyword string, quick bool) (*spider.Res
 
 // SearchContentWithPage 带分页的搜索，复用搜索逻辑并传入 page
 func (this *AppGetSpider) SearchContentWithPage(keyword string, quick bool, page int) (*spider.Result, error) {
-	formData := map[string]string{
-		"type_id":  "0",
-		"keywords": keyword,
-		"page":     strconv.Itoa(page),
+	body := url.Values{
+		"type_id":  {"0"},
+		"keywords": {keyword},
+		"page":     {strconv.Itoa(page)},
 	}
-	respJSON, err := apiRequest[map[string]any](this, "/getappapi.index/searchList", formData)
+	respJSON, err := apiRequest[map[string]any](this, "/searchList", body)
 	if err != nil {
 		return &spider.Result{Code: -1, Message: err.Error()}, err
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/bzw1204/squirrel/pkg/spider"
@@ -22,9 +23,16 @@ type apiResponseWrapper struct {
 // formData: 表单数据，按 application/x-www-form-urlencoded 发送
 // 泛型 T: 业务 data 的解析实体类型，如 map[string]any 或自定义 struct，直接返回该类型实例
 // 注：Go 方法不能带类型参数，故使用包级泛型函数并传入 receiver
-func apiRequest[T any](s *AppGetSpider, path string, formData map[string]string) (T, error) {
+func apiRequest[T any](s *AppGetSpider, path string, data url.Values) (T, error) {
 	var zero T
 	ext := s.BaseAppSpider.GetExt()
+	fullTypeUrl := func() string {
+		if ext.GetType == "2" {
+			return "/qijiappapi.index"
+		}
+		return "/getappapi.index"
+	}()
+	fullUrl := fmt.Sprintf("%s/api.php%s%s", ext.Url, fullTypeUrl, path)
 
 	if s.api == nil {
 		return zero, fmt.Errorf("resty client is not initialized")
@@ -32,14 +40,10 @@ func apiRequest[T any](s *AppGetSpider, path string, formData map[string]string)
 
 	timestamp := utils.GetCurrentTimestamp()
 	s.api.SetHeader("app-api-verify-time", timestamp)
-	fullUrl := ext.Url + "/api.php" + path
-	if formData == nil {
-		formData = map[string]string{}
-	}
 
 	resp, err := s.api.R().
 		SetHeader("Content-Type", "application/x-www-form-urlencoded").
-		SetFormData(formData).
+		SetFormDataFromValues(data).
 		Post(fullUrl)
 	if err != nil {
 		return zero, fmt.Errorf("failed to send request: %w", err)
@@ -173,8 +177,12 @@ func (this *AppGetSpider) vodParse(data string) (string, error) {
 	headers["app-api-verify-time"] = timestamp
 	headers["app-api-verify-sign"] = signBase64
 
-	// 发送 POST 请求
-	respBody, err := utils.PostFormURLEncoded(ext.Url, "/api.php/getappapi.index/vodParse", data, headers)
+	// 与 Python 一致：get_type 为 "2" 时使用 qijiappapi
+	vodParsePath := "/api.php/getappapi.index/vodParse"
+	if ext.GetType == "2" {
+		vodParsePath = "/api.php/qijiappapi.index/vodParse"
+	}
+	respBody, err := utils.PostFormURLEncoded(ext.Url, vodParsePath, data, headers)
 	if err != nil {
 		return "", fmt.Errorf("failed to send request: %w", err)
 	}
@@ -240,4 +248,27 @@ func (this *AppGetSpider) vodParse(data string) (string, error) {
 func isVideoFormat(urlStr string) bool {
 	urlStr = strings.ToLower(urlStr)
 	return strings.Contains(urlStr, ".m3u8") || strings.Contains(urlStr, ".mp4") || strings.Contains(urlStr, ".mkv")
+}
+func getOrDefault(m map[string]string, key, def string) string {
+	if v, ok := m[key]; ok {
+		return v
+	}
+	return def
+}
+
+func getString(m map[string]any, key string) string {
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return ""
+}
+
+// parseJSONMap 安全解析 JSON 字符串为 map[string]string
+func parseJSONMap(s string) map[string]string {
+	m := map[string]string{}
+	if s == "" {
+		return m
+	}
+	_ = json.Unmarshal([]byte(s), &m)
+	return m
 }

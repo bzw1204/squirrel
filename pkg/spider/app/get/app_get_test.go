@@ -6,7 +6,6 @@ import (
 
 	"github.com/bzw1204/squirrel/pkg/logger"
 	"github.com/bzw1204/squirrel/pkg/spider"
-	"github.com/bzw1204/squirrel/pkg/spider/app/utils"
 )
 
 // 测试配置
@@ -321,7 +320,7 @@ func TestPlayerContent(t *testing.T) {
 
 	// result, err := spider.PlayerContent("", "eyJmcm9tIjoibGVrYW56eXciLCJuYW1lIjoi56ysMDHpm4YiLCJuaWQiOjEsInBhcnNlIjoiMjdiMDAxNjAwZjM5NzYyNTg0ZWJjNWQ4OGQwNzNkYTIiLCJwYXJzZV9hcGlfdXJsIjoiMjdiMDAxNjAwZjM5NzYyNTg0ZWJjNWQ4OGQwNzNkYTJCWVgtY2xadmRWbFVhSGg0ZEd4eFlqZDZPVnBMUm5sbU1tTXZWbFY2VkdSRk9FaGpUMmRWVlVKMVdEVkdWMVZ6UVVoVFIydEJkakZ0YkRGMGR5OW9ZV042VlE9PSIsInRva2VuIjoiIiwidXJsIjoiQllYLWNsWnZkVmxVYUhoNGRHeHhZamQ2T1ZwTFJubG1NbU12VmxWNlZHUkZPRWhqVDJkVlZVSjFXRFZHVjFWelFVaFRSMnRCZGpGdGJERjBkeTlvWVdONlZRPT0iLCJ1c2VyX2FnZW50IjoiIiwidmlkIjoiNCJ9", nil)
 	t.Logf("播放链接: %s", detailResult.List[0].VodPlayURL)
-	result, err := spider.PlayerContent("", utils.Base64Encode([]byte(detailResult.List[0].VodPlayURL)), nil)
+	result, err := spider.PlayerContent("", detailResult.List[0].VodPlayURL, nil)
 	if err != nil {
 		t.Logf("PlayerContent returned error (may be expected): %v", err)
 		return
