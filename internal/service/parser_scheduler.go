@@ -26,12 +26,66 @@ type ParseResult struct {
 	Platform string `json:"platform"`
 }
 
+// WorkerPool Worker池
+type WorkerPool struct {
+	workers   int
+	taskQueue chan func()
+	wg        sync.WaitGroup
+	ctx       context.Context
+	cancel    context.CancelFunc
+}
+
+func NewWorkerPool(ctx context.Context, workers int) *WorkerPool {
+	ctx, cancel := context.WithCancel(ctx)
+	pool := &WorkerPool{
+		workers:   workers,
+		taskQueue: make(chan func(), workers*2),
+		ctx:       ctx,
+		cancel:    cancel,
+	}
+
+	// 启动workers
+	for i := 0; i < workers; i++ {
+		pool.wg.Add(1)
+		go pool.worker()
+	}
+
+	return pool
+}
+
+func (p *WorkerPool) worker() {
+	defer p.wg.Done()
+	for {
+		select {
+		case task := <-p.taskQueue:
+			task()
+		case <-p.ctx.Done():
+			return
+		}
+	}
+}
+
+func (p *WorkerPool) Submit(task func()) error {
+	select {
+	case p.taskQueue <- task:
+		return nil
+	case <-p.ctx.Done():
+		return p.ctx.Err()
+	}
+}
+
+func (p *WorkerPool) Shutdown() {
+	p.cancel()
+	p.wg.Wait()
+	close(p.taskQueue)
+}
+
 // ParserScheduler 解析器调度器
-// 负责调度多个解析器，支持轮询、并发、降级策略
 type ParserScheduler struct {
-	db     *gorm.DB
-	cache  cache.Cache
-	client *resty.Client
+	db         *gorm.DB
+	cache      cache.Cache
+	client     *resty.Client
+	workerPool *WorkerPool
 }
 
 // NewParserScheduler 创建解析器调度器
@@ -47,14 +101,13 @@ func NewParserScheduler(db *gorm.DB, c cache.Cache) *ParserScheduler {
 	}
 }
 
-// Parse 解析视频地址
-// 核心调度逻辑：匹配解析器 -> 调度执行 -> 成功判定 -> 返回结果
+// Parse 解析视频地址（串行模式）
 func (s *ParserScheduler) Parse(ctx context.Context, videoURL string, platform string, timeout int, maxRetry int) (*ParseResult, error) {
 	if s.db == nil {
 		return nil, errors.New("数据库未初始化")
 	}
 
-	// 1. 自动识别平台（如果未指定）
+	// 1. 自动识别平台
 	if platform == "" {
 		platform = s.detectPlatform(ctx, videoURL)
 	}
@@ -98,7 +151,7 @@ func (s *ParserScheduler) Parse(ctx context.Context, videoURL string, platform s
 	return nil, errors.New("解析失败，未获取到有效地址")
 }
 
-// ParseConcurrent 并发解析（取首个成功结果）
+// ParseConcurrent 并发解析（使用Worker Pool）
 func (s *ParserScheduler) ParseConcurrent(ctx context.Context, videoURL string, platform string, timeout int, concurrency int) (*ParseResult, error) {
 	// 获取可用解析器列表
 	parsers, err := s.getAvailableParsers(ctx, platform)
@@ -125,47 +178,32 @@ func (s *ParserScheduler) ParseConcurrent(ctx context.Context, videoURL string, 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
+	// 创建Worker Pool
+	pool := NewWorkerPool(ctx, concurrency)
+	defer pool.Shutdown()
+
 	// 结果通道
 	resultCh := make(chan *ParseResult, 1)
-	errCh := make(chan error, concurrency)
 
-	// 并发解析
-	var wg sync.WaitGroup
-	semaphore := make(chan struct{}, concurrency)
-
+	// 提交任务到Worker Pool
 	for _, parser := range parsers {
-		wg.Add(1)
-		go func(p database.Parse) {
-			defer wg.Done()
-
-			select {
-			case <-ctx.Done():
-				return
-			case semaphore <- struct{}{}:
-				defer func() { <-semaphore }()
-			}
-
+		p := parser
+		if err := pool.Submit(func() {
 			result, err := s.tryParse(ctx, &p, videoURL, timeoutDuration)
 			if err == nil && result != nil && result.URL != "" {
 				select {
 				case resultCh <- result:
 					go s.updateStats(p.Name, true)
-					cancel() // 取消其他请求
+					cancel()
 				default:
 				}
 			} else {
 				go s.updateStats(p.Name, false)
-				errCh <- err
 			}
-		}(parser)
+		}); err != nil {
+			return nil, err
+		}
 	}
-
-	// 等待所有 goroutine 完成
-	go func() {
-		wg.Wait()
-		close(resultCh)
-		close(errCh)
-	}()
 
 	// 获取结果
 	select {
@@ -291,19 +329,6 @@ func (s *ParserScheduler) parseJSONResponse(parser *database.Parse, body string)
 	}, nil
 }
 
-// convertJSONPath 将 JSONPath 格式转换为 gjson 格式
-// $.data.url -> data.url
-// $[0].url -> 0.url
-func convertJSONPath(path string) string {
-	// 移除开头的 $.
-	if strings.HasPrefix(path, "$.") {
-		path = path[2:]
-	} else if strings.HasPrefix(path, "$") {
-		path = path[1:]
-	}
-	return path
-}
-
 // parseWebResponse 解析 Web 响应
 func (s *ParserScheduler) parseWebResponse(parser *database.Parse, body string) (*ParseResult, error) {
 	// 尝试从 HTML 中提取视频地址
@@ -425,4 +450,15 @@ func (s *ParserScheduler) updateStats(parserName string, success bool) {
 		Updates(updates).Error; err != nil {
 		logger.Error("更新解析器统计失败", logger.String("parser", parserName), logger.Err(err))
 	}
+}
+
+// convertJSONPath 将 JSONPath 格式转换为 gjson 格式
+func convertJSONPath(path string) string {
+	// 移除开头的 $.
+	if strings.HasPrefix(path, "$.") {
+		path = path[2:]
+	} else if strings.HasPrefix(path, "$") {
+		path = path[1:]
+	}
+	return path
 }

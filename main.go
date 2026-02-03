@@ -2,16 +2,22 @@ package main
 
 import (
 	"fmt"
-	"net/http"
+	"time"
 
 	"github.com/bzw1204/squirrel/internal/controller"
+	"github.com/bzw1204/squirrel/internal/controller/admin"
+	"github.com/bzw1204/squirrel/internal/controller/health"
+	"github.com/bzw1204/squirrel/internal/controller/middleware"
+	internalDb "github.com/bzw1204/squirrel/internal/database"
 	"github.com/bzw1204/squirrel/internal/manager"
+	"github.com/bzw1204/squirrel/pkg/auth"
 	"github.com/bzw1204/squirrel/pkg/cache"
 	cachefactory "github.com/bzw1204/squirrel/pkg/cache/factory"
 	"github.com/bzw1204/squirrel/pkg/config"
-	"github.com/bzw1204/squirrel/pkg/database"
+	dbpkg "github.com/bzw1204/squirrel/pkg/database"
 	"github.com/bzw1204/squirrel/pkg/httpx"
 	"github.com/bzw1204/squirrel/pkg/logger"
+	"github.com/bzw1204/squirrel/pkg/metrics"
 	"github.com/labstack/echo/v5"
 )
 
@@ -25,47 +31,89 @@ func main() {
 		File:    false,
 	})
 
-	// 2. 加载配置（如果配置文件不存在，使用默认配置）
-	cfg := loadConfig()
+	// 2. 加载并验证配置（支持热更新）
+	cfg, err := config.InitConfig("config.yaml")
+	if err != nil {
+		logger.Fatal("配置加载失败", logger.Err(err))
+	}
 
-	// 3. 初始化数据库（可选，如果不需要数据库可以注释掉）
-	db, err := database.Init(cfg.Database)
+	// 3. 初始化数据库
+	db, err := dbpkg.Init(cfg.Database)
 	if err != nil {
 		logger.Fatal("failed to init database", logger.Err(err))
 	}
 
-	// 4. 初始化缓存（未配置 Redis 时使用内存缓存）
+	// 3.1 创建默认管理员（如果不存在）
+	if err := internalDb.SeedDefaultAdmin(db); err != nil {
+		logger.Warn("创建默认管理员失败", logger.Err(err))
+	}
+
+	// 4. 初始化缓存
 	cacheBackend, err := initCache(cfg)
 	if err != nil {
 		logger.Fatal("failed to init cache", logger.Err(err))
 	}
 
-	// 5. 创建 Controller Manager（传入 db 与 cache，供 VOD/解析等接口使用）
+	// 5. 创建 Manager
 	mgr := manager.NewManager(db, cacheBackend, cfg)
+	defer mgr.Shutdown()
 
-	// 6. 创建 HTTP 服务器
+	// 6. 创建 JWT Service
+	jwtSecret := cfg.Server.Password
+	if jwtSecret == "" {
+		jwtSecret = "squirrel-jwt-secret-key-change-in-production"
+	}
+	jwtService := auth.NewJWTService(jwtSecret, "squirrel", 24*time.Hour)
+
+	// 7. 创建 Auth API
+	authAPI := admin.NewAuthAPI(mgr, jwtService)
+
+	// 7.1 创建 Health API
+	healthAPI := health.NewHealthAPI(mgr)
+
+	// 8. 创建 HTTP 服务器
 	server := httpx.NewServer().
 		WithPort(cfg.Server.Port).
 		WithEnableRequestID(true).
 		WithEnableLogger(true).
 		WithRegisterRoutes(func(e *echo.Echo) {
+			// 注册Metrics
+			metrics.RegisterMetrics(e)
+
+			// 全局中间件
+			e.Use(middleware.RecoverHandler())
+			e.Use(middleware.ErrorHandler())
+
+			// 全局限流：每秒100个请求
+			e.Use(middleware.RateLimit(100, 200))
+
 			// 静态文件服务
 			e.GET("/", func(c *echo.Context) error {
 				return c.File("dist/index.html")
 			})
 
 			// 健康检查
-			e.GET("/health", func(c *echo.Context) error {
-				return c.JSON(http.StatusOK, map[string]string{
-					"status": "ok",
-				})
-			})
+			healthAPI.RegisterRoutes(e)
 
-			// 注册所有 API 路由
-			controller.RegisterRoutes(e, mgr, cfg)
+			// 认证路由（无需认证）
+			authGroup := e.Group("/api/auth")
+			authAPI.RegisterRoutes(authGroup)
+
+			// 公开 API 路由（可选认证）
+			apiGroup := e.Group("/api")
+			apiGroup.Use(middleware.OptionalJWTAuth(cfg, jwtService))
+			// 更严格的限流：每秒20个请求
+			apiGroup.Use(middleware.RateLimit(20, 40))
+			controller.RegisterPublicRoutes(e, mgr, cfg)
+
+			// 管理 API 路由（需要JWT认证 + 用户级限流）
+			adminGroup := e.Group("/api/admin")
+			adminGroup.Use(middleware.JWTAuth(jwtService))
+			adminGroup.Use(middleware.RateLimitByUser(10, 20))
+			controller.RegisterAdminRoutes(e, mgr)
 		})
 
-	// 7. 启动服务器
+	// 9. 启动服务器
 	logger.Info("Starting squirrel server...")
 	if err := server.StartAsync(); err != nil {
 		logger.Fatal("failed to start server", logger.Err(err))
@@ -96,7 +144,7 @@ func initCache(cfg *config.Config) (cache.Cache, error) {
 }
 
 // loadConfig 加载配置
-func loadConfig() *config.Config {
+func loadConfig() (*config.Config, error) {
 	// 默认配置
 	cfg := &config.Config{
 		Server: config.ServerConfig{
@@ -117,5 +165,10 @@ func loadConfig() *config.Config {
 		cfg.Server.Port = 2622
 	}
 
-	return cfg
+	// 验证配置
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("配置验证失败: %w", err)
+	}
+
+	return cfg, nil
 }

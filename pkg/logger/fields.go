@@ -1,6 +1,10 @@
 package logger
 
-import "github.com/rs/zerolog"
+import (
+	"time"
+
+	"github.com/rs/zerolog"
+)
 
 type Event = zerolog.Event
 
@@ -49,4 +53,14 @@ func Any(key string, val any) Field {
 	return func(e *Event) {
 		e.Any(key, val)
 	}
+}
+
+func Dur(key string, val time.Duration) Field {
+	return func(e *Event) {
+		e.Dur(key, val)
+	}
+}
+
+func Duration(key string, val time.Duration) Field {
+	return Dur(key, val)
 }
