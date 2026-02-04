@@ -1,0 +1,22 @@
+server:
+  port: 2622
+  password: ""
+
+database:
+  driver: sqlite
+  dsn: squirrel.db
+
+redis:
+  host: ""
+  port: 6379
+  password: ""
+  database: 0
+
+cache:
+  backend: memory
+  ttl: 1800
+
+log:
+  level: info
+  format: console
+  file: false

@@ -81,6 +81,7 @@ func main() {
 			metrics.RegisterMetrics(e)
 
 			// 全局中间件
+			e.Use(middleware.CORS)
 			e.Use(middleware.RecoverHandler())
 			e.Use(middleware.ErrorHandler())
 
